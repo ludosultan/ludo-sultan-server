@@ -6,11 +6,12 @@ const PORT=+process.env.PORT||8080,TURN_MS=+process.env.TURN_MS||10000,BOT_MS=+p
  OFFLINE_MS=+process.env.OFFLINE_MS||1500,QUICK_MS=+process.env.QUICK_MS||10000,EV_WAIT_MS=+process.env.EV_WAIT_MS||40000,ANIM_MS=+process.env.ANIM_MS||1400,NOMOVE_MS=+process.env.NOMOVE_MS||900;
 const ROOT=path.join(__dirname,'..');
 const store=require('./store.js');const mg=require('./mg.js');const EV3=require('./events3.js'),WAL=require('./wallet.js');const LO=require('./liveops.js');
-const lbg=require('./lbg.js');const mgApi={};mg.bind(mgApi);const LB=new Map();for(const e of (store.get('leaderboard')||[]))if(e&&e.pid)LB.set(e.pid,e);
+const RET=require('./retention.js');const lbg=require('./lbg.js');const mgApi={};mg.bind(mgApi);const LB=new Map();for(const e of (store.get('leaderboard')||[]))if(e&&e.pid)LB.set(e.pid,e);
 function lbSave(){store.set('leaderboard',[...LB.values()],2000)}
 const MIME={'.html':'text/html','.js':'application/javascript','.png':'image/png','.json':'application/json'};
 const server=http.createServer((req,res)=>{let u=decodeURIComponent(req.url.split('?')[0]);if(u==='/')u='/index.html';
  if(u==='/health'){res.end('ok');return}
+ try{if(RET.handle(req,res,u))return}catch(e){console.error('ret',e.message);res.statusCode=500;res.end('error');return}
  try{if(LO.handle(req,res,u))return}catch(e){console.error('liveops',e.message);res.statusCode=500;res.end('error');return}
  if(u.startsWith('/avatar')||u.startsWith('/admin/api/avatars')){AVX.handle(req,res,u).catch(e=>{console.error('avatar',e.message);if(!res.headersSent){res.statusCode=500;res.end('error')}});return}
  try{if(EV3.handle(req,res,u)||WAL.handle(req,res,u))return}catch(e){console.error('ev3/wallet',e.message);res.statusCode=500;res.end('error');return}
@@ -145,7 +146,7 @@ function doMove(r,o){if(r.phase!=='move')return false;const pi=r.g.turn,A=LG(r);
  const os=res.done&&!r.six?[]:A.options(r.g,pi);
  if(os.length){r.timer=setTimeout(()=>{r.phase='move';r.moves=os;r.dice=0;r.deadline=Date.now()+TMS(r);bc(r,stateMsg(r));schedule(r,300)},anim);return true}
  r.timer=setTimeout(()=>endTurn(r),anim);return true}
-function finishGame(r,delay){try{betPay(r)}catch(e){}r.phase='over';clearTimeout(r.timer);const order=ordr(r);r.overRank=order;try{EV3.onMatchOver(r,order)}catch(e){console.error('ev3',e.message)}try{social.onMatchOver(r,order)}catch(e){console.error('fol',e.message)}r.timer=setTimeout(()=>{r.overTo=new Set(r.seats.filter(s=>s.pid&&clients.get(s.pid)&&clients.get(s.pid).room===r.code&&clients.get(s.pid).ws&&clients.get(s.pid).ws.readyState===1).map(s=>s.pid));bc(r,{t:'over',gid:gidOf(r),six:!!r.six,rank:order,mode:r.opts.mode,tour:r.tour?{id:r.tour.id,round:r.tour.round}:null,evPts:r.ev?{id:r.ev,p:r.evPts||r.seats.map(()=>0),practice:!!r.practice}:undefined});try{tour.onOver(r,order)}catch(e){console.error('tour',e.message)}},delay)}
+function finishGame(r,delay){try{betPay(r)}catch(e){}r.phase='over';clearTimeout(r.timer);const order=ordr(r);r.overRank=order;try{EV3.onMatchOver(r,order)}catch(e){console.error('ev3',e.message)}try{social.onMatchOver(r,order)}catch(e){console.error('fol',e.message)}try{RET.onMatchOver(r,order)}catch(e){console.error('ret',e.message)}r.timer=setTimeout(()=>{r.overTo=new Set(r.seats.filter(s=>s.pid&&clients.get(s.pid)&&clients.get(s.pid).room===r.code&&clients.get(s.pid).ws&&clients.get(s.pid).ws.readyState===1).map(s=>s.pid));bc(r,{t:'over',gid:gidOf(r),six:!!r.six,rank:order,mode:r.opts.mode,tour:r.tour?{id:r.tour.id,round:r.tour.round}:null,evPts:r.ev?{id:r.ev,p:r.evPts||r.seats.map(()=>0),practice:!!r.practice}:undefined});try{tour.onOver(r,order)}catch(e){console.error('tour',e.message)}},delay)}
 // a client that was offline when the game ended still gets the result (once). 3.15.9: a player who already got the result
 // (and e.g. force-stopped the app afterwards) is taken out of the finished room on reconnect instead of getting it again.
 const gidOf=r=>r.code+'.'+(r.startedAt||0);
@@ -154,6 +155,7 @@ function resendOver(r,ws,pid){if(r.phase==='over'&&r.overRank){if(pid){r.overTo=
 function fidOf(pid){return crypto.createHash('sha256').update('ls-friend:'+pid).digest('hex').slice(0,6).toUpperCase()}
 const fids=new Map();// public friend code -> pid
 const social=require('./social.js')({clients,send,fids,fidOf,rooms,newRoom:(...a)=>newRoom(...a),joinRoom:(...a)=>joinRoom(...a)});
+RET.bind({social,fidOf,clients});
 function seatOf(r,pid){return r.seats.findIndex(s=>s.pid===pid)}
 // Aimed emoji throws reuse the existing chat event with an optional `to` seat (old clients ignore unknown fields).
 // Rate limits (overridable in tests): 2.5s between throws, max 6 per 20s per player.
