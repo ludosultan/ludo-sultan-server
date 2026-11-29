@@ -38,7 +38,7 @@ const DEF={
   {id:'ram27',kind:'ramadan',name:'Ramadan Nights',start:Date.UTC(2027,1,8),end:Date.UTC(2027,2,9),dayGames:8,goals:[{n:10,c:5000,g:0},{n:30,c:12000,g:5},{n:60,c:20000,g:10}],est:1},
   {id:'eidf27',kind:'eid',name:'Eid al-Fitr',start:Date.UTC(2027,2,9),end:Date.UTC(2027,2,12),gift:{c:10000,g:5},est:1},
   {id:'eida27',kind:'eid',name:'Eid al-Adha',start:Date.UTC(2027,4,16),end:Date.UTC(2027,4,19),gift:{c:10000,g:5},est:1}]};
-const DEFAULT_ITEMS={'$d1':['dice','classic'],'$d2':['dice','classic'],'$t1':['token','classic'],'$t2':['token','classic'],'$f1':['frame','gold']};
+const DEFAULT_ITEMS={'$d1':['dice','wood'],'$d2':['dice','diya'],'$t1':['token','camel'],'$t2':['token','crescent'],'$f1':['frame','ice']};
 const clone=x=>JSON.parse(JSON.stringify(x));
 function CFG(){const o=store.get('ret');const c=o&&o['~cfg'];const cfg=clone(DEF);if(c&&typeof c==='object')for(const k of Object.keys(c)){if(k in cfg&&c[k]&&typeof c[k]==='object')cfg[k]=Array.isArray(c[k])?c[k]:Object.assign(cfg[k],c[k])}return cfg}
 // ---------------- storage ----------------
@@ -72,16 +72,17 @@ function touch(pid,p){const t=now(),dk=dayNum(t),C=CFG().comeback;
  p.lastDay=dk;p.last=t;
  p.pend=(p.pend||[]).filter(e=>!e.exp||e.exp>t)}
 // ---------------- friends: invite reward + streak ----------------
-function refInfo(pid,p){const C=CFG().invite,r=p.ref||{};return {code:fid(pid),n:r.n|0,cap:C.cap,redeemed:!!r.by,done:!!r.done,reward:{inviter:C.inviter,invitee:C.invitee}}}
+function refInfo(pid,p){const C=CFG().invite,r=p.ref||{};return {code:fid(pid),n:r.n|0,cap:C.cap,redeemed:!!r.by,done:!!r.done,by:r.by?nameOf(fid(r.by)):null,list:(r.list||[]).slice(-10).reverse().map(x=>Object.assign(nameOf(x.f),{done:x.done?1:0})),reward:{inviter:C.inviter,invitee:C.invitee}}}
 function redeem(pid,code){const p=P(pid,true),C=CFG().invite;code=String(code||'').trim().toUpperCase();
  if(!/^[A-Z0-9]{6}$/.test(code))return {ok:false,error:'code'};if(p.ref&&p.ref.by)return {ok:false,error:'already'};
  const ip=pidOfFid(code);if(!ip)return {ok:false,error:'nocode'};if(ip===pid)return {ok:false,error:'self'};
  const me=userOf(fid(pid)),reg=(()=>{try{return require('./liveops.js')._P()[pid]}catch(e){return null}})();if(me&&(me.games|0)>C.maxGames)return {ok:false,error:'old'};if((p.og|0)>C.maxGames)return {ok:false,error:'old'};
  if(reg&&reg.first&&now()-reg.first>C.maxDays*864e5)return {ok:false,error:'old'};
  const q=P(ip,true);if((q.ref&&q.ref.n|0)>=C.cap)return {ok:false,error:'full'};
- p.ref=Object.assign(p.ref||{},{by:ip,at:now(),done:0});save();return {ok:true,by:nameOf(code)}}
+ p.ref=Object.assign(p.ref||{},{by:ip,at:now(),done:0});q.ref=q.ref||{};q.ref.list=(q.ref.list||[]).filter(x=>x.f!==fid(pid)).concat([{f:fid(pid),at:now(),done:0}]).slice(-30);save();return {ok:true,by:nameOf(code)}}
 function refDone(pid,p){const r=p.ref;if(!r||!r.by||r.done)return;const C=CFG().invite;r.done=1;
  const q=P(r.by);addPend(p,Object.assign({kind:'invitee',who:nameOf(fid(r.by))},C.invitee));
+ if(q&&q.ref&&q.ref.list){const x=q.ref.list.find(y=>y.f===fid(pid));if(x)x.done=1}
  if(q&&((q.ref&&q.ref.n)|0)<C.cap){q.ref=q.ref||{};q.ref.n=(q.ref.n|0)+1;addPend(q,Object.assign({kind:'invite',who:nameOf(fid(pid))},C.inviter))}}
 function areFriends(a,b){const u=userOf(fid(a)),v=userOf(fid(b));return !!(u&&v&&(u.friends||[]).includes(v.fid)&&(v.friends||[]).includes(u.fid))}
 function streakHit(pid,p,other,day){const C=CFG().streak,f=fid(other);p.fs=p.fs||{};const s=p.fs[f]=p.fs[f]||{d:[],rw:''};
