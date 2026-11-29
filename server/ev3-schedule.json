@@ -7,64 +7,64 @@
  "catalog": [
   {
    "id": "r01",
-   "name": "Fanous Goti",
-   "type": "Goti (token)",
+   "name": "Fanous Token",
+   "type": "Token",
    "rarity": "epic",
    "audience": "muslim"
   },
   {
    "id": "r02",
-   "name": "Hilal Goti",
-   "type": "Goti (token)",
+   "name": "Hilal Token",
+   "type": "Token",
    "rarity": "epic",
    "audience": "muslim"
   },
   {
    "id": "r03",
-   "name": "Masjid Dome Goti",
-   "type": "Goti (token)",
+   "name": "Masjid Dome Token",
+   "type": "Token",
    "rarity": "legendary",
    "audience": "muslim"
   },
   {
    "id": "r04",
-   "name": "Noor Star Goti",
-   "type": "Goti (token)",
+   "name": "Noor Star Token",
+   "type": "Token",
    "rarity": "rare",
    "audience": "all"
   },
   {
    "id": "r05",
-   "name": "Winter Snowflake Goti",
-   "type": "Goti (token)",
+   "name": "Winter Snowflake Token",
+   "type": "Token",
    "rarity": "rare",
    "audience": "all"
   },
   {
    "id": "r06",
-   "name": "Emerald Crown Goti",
-   "type": "Goti (token)",
+   "name": "Emerald Crown Token",
+   "type": "Token",
    "rarity": "legendary",
    "audience": "all"
   },
   {
    "id": "r07",
-   "name": "Ottoman Tulip Goti",
-   "type": "Goti (token)",
+   "name": "Ottoman Tulip Token",
+   "type": "Token",
    "rarity": "rare",
    "audience": "all"
   },
   {
    "id": "r08",
-   "name": "Crystal Jewel Goti",
-   "type": "Goti (token)",
+   "name": "Crystal Jewel Token",
+   "type": "Token",
    "rarity": "epic",
    "audience": "all"
   },
   {
    "id": "r09",
-   "name": "Shaheen Falcon Goti",
-   "type": "Goti (token)",
+   "name": "Shaheen Falcon Token",
+   "type": "Token",
    "rarity": "legendary",
    "audience": "all"
   },
@@ -336,15 +336,15 @@
   },
   {
    "id": "r48",
-   "name": "Golden Dust Goti Trail",
-   "type": "Goti trail",
+   "name": "Golden Dust Token Trail",
+   "type": "Token trail",
    "rarity": "epic",
    "audience": "all"
   },
   {
    "id": "r49",
-   "name": "Crescent Stars Goti Trail",
-   "type": "Goti trail",
+   "name": "Crescent Stars Token Trail",
+   "type": "Token trail",
    "rarity": "legendary",
    "audience": "muslim"
   },
@@ -525,7 +525,7 @@
   },
   {
    "id": "r75",
-   "name": "Holo Goti",
+   "name": "Holo Token",
    "type": "Hologram",
    "rarity": "epic",
    "audience": "all"
@@ -945,7 +945,7 @@
     "en": "Sultan Pass: Desert Nights"
    },
    "desc": {
-    "en": "Play online matches to climb 30 levels of rewards. Gotis, dice, frames and more. Open to all players."
+    "en": "Play online matches to climb 30 levels of rewards. Tokens, dice, frames and more. Open to all players."
    },
    "community": "all",
    "icon": "truck",
@@ -3714,7 +3714,7 @@
     "en": "Winter Break Marathon"
    },
    "desc": {
-    "en": "Two weeks of winter break fun. Big milestone track with frames, dice and gotis."
+    "en": "Two weeks of winter break fun. Big milestone track with frames, dice and tokens."
    },
    "community": "all",
    "icon": "truck",
@@ -5060,7 +5060,7 @@
     "en": "Sultan Pass: Winter Lights"
    },
    "desc": {
-    "en": "A new 30 level reward track with winter gotis, frames and boards. Open to all players."
+    "en": "A new 30 level reward track with winter tokens, frames and boards. Open to all players."
    },
    "community": "all",
    "icon": "truck",
@@ -10079,7 +10079,7 @@
     "en": "Sultan Pass: Golden Dawn"
    },
    "desc": {
-    "en": "A fresh 30 level reward track for everyone. Gotis, dice, frames and effects. Open to all players."
+    "en": "A fresh 30 level reward track for everyone. Tokens, dice, frames and effects. Open to all players."
    },
    "community": "all",
    "icon": "truck",
