@@ -137,13 +137,14 @@ function migrateMin(){try{const m=S().meta;if(m.min20===MIN_PLAYERS)return 0;let
   if(typeof r.rule==='string')r.rule=r.rule.replace(/\b100\b/g,String(MIN_PLAYERS))}
  m.min20=MIN_PLAYERS;if(n)EVS.save();save();if(n)console.log('[ev3] minPlayers set to',MIN_PLAYERS,'on',n,'events');return n}catch(err){console.error('[ev3] migrateMin',err.message);return 0}}
 // 3.15.5: event descriptions. (1) Texts imported before the fix were cut at 80 chars (e.g. "...Top 20 win diamon"): restore the full schedule text.
-// (2) No "free" wording: "Free to join." becomes "Open to all players." in every language. (3) Fill missing languages from ev3-desc-i18n.json.
+// (2) No "free" wording: "Free to join." becomes "Open to all players." in every language. (3) Fill missing languages from ev3-desc-i18n.json. (4) English "Goti(s)" becomes "Token(s)" so stored events match the i18n keys.
 // Idempotent, runs at every boot (cheap: about 70 events).
 const LANGS3=['en','es','fr','de','zh','ar','ur','hi','bn','tr','pt','id'];let DI18N=null;function di18n(){if(DI18N)return DI18N;try{DI18N=JSON.parse(fs.readFileSync(path.join(__dirname,'ev3-desc-i18n.json'),'utf8'))}catch(e){DI18N={open:{},free:{},desc:{}}}return DI18N}
 function fixDesc(){try{const I=di18n();let n=0;const full={};try{const j=JSON.parse(fs.readFileSync(SCHED,'utf8'));(j.events||[]).forEach(x=>{if(x&&x.id&&x.desc&&x.desc.en)full[x.id]=String(x.desc.en)})}catch(e){}
  const OLD=(I.free&&I.free.en)||'Free to join.',NEW=(I.open&&I.open.en)||'Open to all players.';
  for(const e of EVS.db().events){if(!e||!e.desc||typeof e.desc!=='object')continue;const before=JSON.stringify(e.desc);
-  const f=full[e.id],cur=String(e.desc.en||'');
+  const norm=s=>String(s||'').replace(/\bGotis\b/g,'Tokens').replace(/\bgotis\b/g,'tokens').replace(/\bGoti\b/g,'Token').replace(/\bgoti\b/g,'token');
+  let cur=norm(e.desc.en||'');const f=full[e.id]?norm(full[e.id]):'';e.desc.en=cur;
   if(f&&cur&&cur!==f){const oldF=f.split(NEW).join(OLD);if(cur===oldF||(cur.length<f.length&&f.startsWith(cur))||(cur.length<oldF.length&&oldF.startsWith(cur)))e.desc.en=f.slice(0,300)}
   for(const l of Object.keys(e.desc)){const fr=I.free&&I.free[l],op=I.open&&I.open[l];if(fr&&op&&typeof e.desc[l]==='string'&&e.desc[l].includes(fr))e.desc[l]=e.desc[l].split(fr).join(op)}
   const tr=I.desc&&I.desc[e.desc.en];if(tr)for(const l of LANGS3){if(l!=='en'&&tr[l]&&(!e.desc[l]||(I.free[l]&&e.desc[l].includes(I.free[l]))))e.desc[l]=tr[l]}
