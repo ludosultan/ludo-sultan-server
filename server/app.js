@@ -223,13 +223,13 @@ wss.on('connection',ws=>{let pid=null;ws.isAlive=true;ws.on('pong',()=>ws.isAliv
    case 'lbpost':{const e={pid,fid:c.fid||'',name:String(m.name||'Player').slice(0,16),av:(a=>/^av:[a-z0-9_]{1,24}$/i.test(a)?a:a.slice(0,4))(String(m.av||'')),tr:Math.max(0,Math.min(1e6,m.tr|0)),wins:Math.max(0,m.wins|0),cc:String(m.cc||'').slice(0,3).toUpperCase(),city:String(m.city||'').slice(0,40),t:Date.now()};const old=LB.get(pid);e.gm=m.gm?lbg.clean(m.gm):(old&&old.gm)||{};LB.set(pid,e);lbSave();break}
    case 'lb':{const sc=['local','national','friends','global'].includes(m.scope)?m.scope:'global';let a=[...LB.values()];
     if(sc==='national')a=a.filter(x=>x.cc===String(m.cc||'').toUpperCase());if(sc==='local')a=a.filter(x=>x.city&&x.city===String(m.city||''));
-    if(sc==='friends'){const f=new Set((Array.isArray(m.fids)?m.fids:[]).slice(0,300).map(x=>String(x).toUpperCase()));f.add(c.fid);a=a.filter(x=>f.has(x.fid))}
-    a.sort((x,y)=>y.tr-x.tr);send(ws,{t:'lb',scope:sc,rows:a.slice(0,100).map(({pid:_,...r})=>r)});break}
+    if(sc==='friends'){const f=new Set((Array.isArray(m.fids)?m.fids:[]).slice(0,300).map(x=>String(x).toUpperCase()));f.add(c.fid);((social.D.users[c.fid]||{}).friends||[]).forEach(x=>f.add(String(x).toUpperCase()));a=a.filter(x=>f.has(x.fid))}
+    send(ws,{t:'lb',scope:sc,rows:lbg.trophyRows(a,sc,social.D.users,100)});break}
    case 'lbg':{const game=lbg.GKEYS.includes(m.game)?m.game:'ludo';const sc=['local','national','friends','global'].includes(m.scope)?m.scope:'global';let a=[...LB.values()];
     if(sc==='national')a=a.filter(x=>x.cc===String(m.cc||'').toUpperCase());if(sc==='local')a=a.filter(x=>x.city&&x.city===String(m.city||''));
-    if(sc==='friends'){const f=new Set((Array.isArray(m.fids)?m.fids:[]).slice(0,300).map(x=>String(x).toUpperCase()));f.add(String(c.fid||'').toUpperCase());a=a.filter(x=>f.has(String(x.fid||'').toUpperCase()))}
-    send(ws,Object.assign({t:'lbg',game,scope:sc},lbg.top(a,game,pid,100)));break}
-   case 'lbmy':send(ws,{t:'lbmy',ranks:lbg.ranksFor([...LB.values()],pid)});break;
+    if(sc==='friends'){const f=new Set((Array.isArray(m.fids)?m.fids:[]).slice(0,300).map(x=>String(x).toUpperCase()));f.add(String(c.fid||'').toUpperCase());((social.D.users[c.fid]||{}).friends||[]).forEach(x=>f.add(String(x).toUpperCase()));a=a.filter(x=>f.has(String(x.fid||'').toUpperCase()))}
+    send(ws,Object.assign({t:'lbg',game,scope:sc},lbg.top(lbg.real(a),game,pid,100)));break}
+   case 'lbmy':send(ws,{t:'lbmy',ranks:lbg.ranksFor(lbg.real([...LB.values()]),pid)});break;
    case 'evwait':if(r&&r.ev&&!r.started&&seatOf(r,pid)>=0)evArm(r);break;
    case 'evpractice':if(r&&r.ev&&!r.started&&seatOf(r,pid)>=0){clearTimeout(r.qt);r.qt=null;r.practice=true;while(r.seats.length<r.size)addFill(r);startGame(r)}break;
    case 'leave':leaveRoom(pid,true);send(ws,{t:'left'});break;
