@@ -60,7 +60,17 @@ function badge(pid,m,stats){m=m||{};let w=get(pid);if(!w)return {ok:false,error:
  const i=Math.floor(N(m.i,-1));if(!(i>=0&&i<BD.LIST.length))return {ok:false,error:'badge'};
  w.badges=Array.isArray(w.badges)?w.badges:[];if(w.badges.includes(i))return {ok:true,dup:true,granted:{c:0,g:0},w:pub(w)};
  const t=BD.top(stats||{});if(i>t)return {ok:false,error:'locked',top:t,w:pub(w)};
- const r=BD.REWARD[i];w.badges.push(i);credit(pid,r.c,r.g,'badge '+(i+1));w=get(pid);save();return {ok:true,granted:{c:r.c,g:r.g},item:r.item||null,w:pub(w)}}
+ const r=BD.REWARD[i];w.badges.push(i);const CO=require('./cosmetics.js');const its=(CO.BADGE_ITEMS[i]||[]).map(([k,id])=>({id:CO.KEY[k]+id,n:1}));
+ credit(pid,r.c,r.g,'badge '+(i+1),its);w=get(pid);save();return {ok:true,granted:{c:r.c,g:r.g},item:r.item||null,items:(CO.BADGE_ITEMS[i]||[]).map(([k,id])=>({k,id})),w:pub(w)}}
+// 3.17 server-side spend (live gifts, server-owned emotes). Never goes below zero; the phone moves the amount out of its delta (W.serverGranted with a minus).
+function spend(pid,c,g,why,itemKey){let w=get(pid);if(!w)return {ok:false,error:'nowallet'};c=Math.max(0,Math.floor(N(c,0)));g=Math.max(0,Math.floor(N(g,0)));
+ if(w.c<c||w.g<g)return {ok:false,error:'funds',w:pub(w)};w.c-=c;w.g-=g;if(itemKey){w.items=w.items||{};w.items[itemKey]=1}w.rev=(w.rev|0)+1;log(w,'spend',-c,-g,why);save();return {ok:true,spent:{c,g},w:pub(w)}}
+// 3.17 buy a server-owned cosmetic: m={kind:'emote',id}. Price from cosmetics.js; badge-only items can't be bought.
+function buy(pid,m){m=m||{};const CO=require('./cosmetics.js');const kind=String(m.kind||''),id=String(m.id||'').slice(0,24);
+ if(kind!=='emote')return {ok:false,error:'kind'};const p=CO.EMOTES[id];if(!p)return {ok:false,error:'item'};if(p.badge!=null)return {ok:false,error:'badgeonly'};
+ const w=get(pid);if(!w)return {ok:false,error:'nowallet'};const key=CO.KEY[kind]+id;if(w.items&&w.items[key])return {ok:true,dup:true,spent:{c:0,g:0},w:pub(w)};
+ return spend(pid,p.c||0,p.g||0,'buy '+key,key)}
+const owns=(pid,key)=>{const w=get(pid);return !!(w&&w.items&&w.items[key])};
 let statsOf=null;const setStatsOf=f=>{statsOf=f};
 // live LiveOps mail claim (also used for event rewards): credit wallets that exist
 function onMailClaim(pid,g){if(!g||!get(pid))return;const items=g.item&&g.item.id?[{id:g.item.id,n:g.item.n||1}]:[];credit(pid,g.coins|0,g.gems|0,'mail '+g.id,items)}
@@ -70,6 +80,6 @@ function handle(req,res,u){if(u!=='/api/wallet')return false;res.setHeader('Acce
  if(req.method==='OPTIONS'){res.writeHead(204);res.end();return true}if(req.method!=='POST')return J(405,{error:'method'}),true;
  let b='';req.on('data',d=>{b+=d;if(b.length>8000)req.destroy()});req.on('end',()=>{let m;try{m=JSON.parse(b||'{}')}catch(e){return J(400,{error:'bad'})}
   const LO=require('./liveops.js');if(LO.limited(req,'wallet',90,60e3))return J(429,{error:'slow down'});const a=LO.authDev(m);if(!a)return J(401,{error:'key'});if(LO.banned(a.pid))return J(403,{error:'banned'});
-  try{if(m.op==='iap')return J(200,iap(a.pid,m.sku,m.token));if(m.op==='daily')return J(200,daily(a.pid,m));if(m.op==='badge')return J(200,badge(a.pid,m,statsOf?statsOf(a.pid):null));if(m.op==='get')return J(200,{ok:true,w:pub(get(a.pid))});return J(200,sync(a.pid,m))}catch(e){console.error('wallet',e.message);J(500,{error:'server'})}});return true}
+  try{if(m.op==='iap')return J(200,iap(a.pid,m.sku,m.token));if(m.op==='daily')return J(200,daily(a.pid,m));if(m.op==='badge')return J(200,badge(a.pid,m,statsOf?statsOf(a.pid):null));if(m.op==='buy')return J(200,buy(a.pid,m));if(m.op==='get')return J(200,{ok:true,w:pub(get(a.pid))});return J(200,sync(a.pid,m))}catch(e){console.error('wallet',e.message);J(500,{error:'server'})}});return true}
 function adminView(pid){const w=get(pid);return w?Object.assign(pub(w),{seed:w.seed,flag:w.flag|0,log:(w.log||[]).slice(-20).reverse(),day:w.day}):null}
-module.exports={handle,sync,credit,iap,daily,badge,setStatsOf,get,pub,onMailClaim,adminView,SKUS,DAILY,CFG,_all:all};
+module.exports={handle,sync,credit,iap,daily,badge,spend,buy,owns,setStatsOf,get,pub,onMailClaim,adminView,SKUS,DAILY,CFG,_all:all};

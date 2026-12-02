@@ -166,6 +166,9 @@ function aimedSeat(r,from,to){if(to==null||to==='')return -1;const j=Number(to);
 function throwOk(c){const now=Date.now();if(now-(c.throwAt||0)<THROW_COOL)return false;c.throwHits=(c.throwHits||[]).filter(t=>t>=now-THROW_WINDOW);if(c.throwHits.length>=THROW_MAX)return false;c.throwAt=now;c.throwHits.push(now);return true}
 // Paid sticker packs / emotes are owned on the client (P.owned.stk / P.owned.emote). The server wallet tracks coins, gems, and mail/store item ids, not those packs, so paid-throw ownership is enforced client-side only unless that data is added later.
 function throwOwned(/*pid,text*/){return true}
+// 3.17: the new emotes (cosmetics.js EMOTES) are owned on the server wallet (bought with wallet op 'buy' or granted by a badge). Legacy emotes and plain text pass.
+const CO=require('./cosmetics.js');const GIFT_COOL=+process.env.GIFT_COOL||1200;
+function emoteOk(pid,text){if(typeof text!=='string'||!text.startsWith('\u00a7e:'))return true;const id=text.slice(3,27);if(!CO.EMOTES[id])return true;return WAL.owns(pid,'e:'+id)}
 // 3.14.4 coin entry for friend challenges and private Ludo tables. Same table as quick match (BETS_OK); 0 = free.
 // Coins live on the phone, so the client reports its balance with create/join/challenge and the server refuses obvious shortfalls.
 // Only 3.14.4+ clients (caps.bet) can create or join a coin table: older apps would get the payout without paying the entry.
@@ -217,7 +220,15 @@ wss.on('connection',ws=>{let pid=null;ws.isAlive=true;ws.on('pong',()=>ws.isAliv
      c.diamonds=sp.bal;r.rerolls[pi]=sp.n;clearTimeout(r.timer);doRoll(r,{reroll:true,cost:sp.cost,bal:sp.bal,n:sp.n});break}
    case 'gems':c.diamonds=Math.max(0,Math.min(100000,m.diamonds|0));break;
    case 'move':if(r&&r.mg){mg.handle(m,pid,c,ws,r);break}if(r&&r.started&&seatOf(r,pid)===r.g.turn)doMove(r,{ti:m.ti,di:m.di,pj:m.pj});break;
-   case 'chat':if(r){if(LO.muted(pid)){send(ws,{t:'toast',msg:'You are muted for now.'});break}const i=seatOf(r,pid);if(i>=0){const msg={t:'chat',pi:i,fid:c.fid,text:LO.filterText(noLinks(social.matchChat(c,m.text)))};const to=aimedSeat(r,i,m.to);if(to>=0){if(!throwOk(c)){send(ws,{t:'toast',msg:'Wait a moment'});break}msg.to=to}bc(r,msg)}}break;
+   case 'chat':if(r){if(LO.muted(pid)){send(ws,{t:'toast',msg:'You are muted for now.'});break}const i=seatOf(r,pid);if(i>=0){if(!emoteOk(pid,m.text)){send(ws,{t:'toast',msg:'Unlock this emote in the shop first.'});break}const msg={t:'chat',pi:i,fid:c.fid,text:LO.filterText(noLinks(social.matchChat(c,m.text)))};const to=aimedSeat(r,i,m.to);if(to>=0){if(!throwOk(c)){send(ws,{t:'toast',msg:'Wait a moment'});break}msg.to=to}bc(r,msg)}}break;
+   // 3.17 live gifts: {t:'lgift',gid,key,to?}. The device key proves the wallet owner; diamonds come off the server wallet, then every player in the room sees the effect.
+   case 'lgift':{const gid=String(m.gid||'').slice(0,24),price=CO.GIFTS[gid];const i=r?seatOf(r,pid):-1;
+    if(!r||i<0){send(ws,{t:'lgiftno',gid,error:'room'});break}if(!price){send(ws,{t:'lgiftno',gid,error:'gift'});break}
+    if(!LO.authDev({pid,key:String(m.key||'')})){send(ws,{t:'lgiftno',gid,error:'key'});break}
+    const now=Date.now();if(now-(c.lgAt||0)<GIFT_COOL){send(ws,{t:'lgiftno',gid,error:'slow'});break}c.lgAt=now;
+    const res=WAL.spend(pid,0,price,'gift '+gid);if(!res.ok){send(ws,{t:'lgiftno',gid,error:res.error,w:res.w||null});break}
+    const to=aimedSeat(r,i,m.to);const k=pid+'|'+gid;const cb=c.lgCombo&&c.lgCombo.k===k&&now-c.lgCombo.t<8000?c.lgCombo.n+1:1;c.lgCombo={k,t:now,n:cb};
+    bc(r,{t:'lgift',from:i,fid:c.fid,name:r.seats[i].name||c.name,gid,to:to>=0?to:undefined,combo:cb});send(ws,{t:'lgiftok',gid,p:price,w:res.w});break}
    case 'gift':if(r&&r.started){const i=seatOf(r,pid);const to=m.to|0;if(i>=0&&to>=0&&to<r.seats.length&&to!==i)bc(r,{t:'gift',from:i,to,item:String(m.item||'').slice(0,8)})}break;
    case 'away':{c.away=!!m.on;if(r&&r.started){const i=seatOf(r,pid);if(i>=0){bc(r,{t:'away',pi:i,on:!!m.on});schedule(r)}}break}
    case 'sync':if(!r){send(ws,{t:'gone',code:String(m.code||'').slice(0,12)});break}if(r&&!r.mg&&seenOver(r,pid)){leaveRoom(pid);send(ws,{t:'left'});break}if(r){sendRoom(r);if(r.started){if(r.mg)mg.onJoinStarted(r,c);else{send(ws,stateMsg(r));resendOver(r,ws,pid)}}}break;
