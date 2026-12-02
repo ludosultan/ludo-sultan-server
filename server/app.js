@@ -182,7 +182,7 @@ wss.on('connection',ws=>{let pid=null;ws.isAlive=true;ws.on('pong',()=>ws.isAliv
      if(mt&&mt.blockOnline){try{ws.send(JSON.stringify({t:'maint',msg:mt.msg,until:mt.until||0}))}catch(e){}pid=null;setTimeout(()=>{try{ws.close()}catch(e){}},200);return}}let c=clients.get(pid);
    if(c){if(c.ws&&c.ws!==ws)try{c.ws.close()}catch(e){};c.ws=ws}else{c={ws,room:null};clients.set(pid,c)}
    c.name=String(m.name||'Player').slice(0,16);c.avatar=(a=>/^av:[a-z0-9_]{1,24}$/i.test(a)?a:a.slice(0,4))(String(m.avatar||'🦁'));c.avx=AVX.clean(m.avx);
-   c.diamonds=Math.max(0,Math.min(100000,(m.diamonds|0)||0));c.fid=fidOf(pid);fids.set(c.fid,pid);send(ws,{t:'welcome',pid,fid:c.fid});social.onHello(pid,c,m);const r=c.room&&rooms.get(c.room);if(r&&!r.mg&&seenOver(r,pid)){leaveRoom(pid)}else if(r){sendRoom(r);if(r.started){if(r.mg){mg.onJoinStarted(r,c);mg.schedule(r)}else{send(ws,stateMsg(r));schedule(r);resendOver(r,ws,pid)}}}return}
+   c.diamonds=Math.max(0,Math.min(100000,(m.diamonds|0)||0));c.fid=fidOf(pid);fids.set(c.fid,pid);c.name=social.dispName(c.name,c.fid);send(ws,{t:'welcome',pid,fid:c.fid,num:social.numFor(c.fid)});social.onHello(pid,c,m);const r=c.room&&rooms.get(c.room);if(r&&!r.mg&&seenOver(r,pid)){leaveRoom(pid)}else if(r){sendRoom(r);if(r.started){if(r.mg){mg.onJoinStarted(r,c);mg.schedule(r)}else{send(ws,stateMsg(r));schedule(r);resendOver(r,ws,pid)}}}return}
   if(!pid)return;const c=clients.get(pid);const r=c.room&&rooms.get(c.room);
   if(m.t==='caps'){if('bet' in m)c.cb=!!m.bet;if(m.hr)c.hr=1;return}
   if(m.t==='vdiag'){const now=Date.now();if(now-(c.vdW||0)>10000){c.vdW=now;c.vdN=0}if(++c.vdN>6)return;try{const d=JSON.stringify(m.d||{}).replace(/(\d{1,3}\.){3}\d{1,3}/g,'x').slice(0,1400);console.log('vdiag',c.fid,c.room||'-',d)}catch(e){}return} // 3.16.1 voice diagnostics (no addresses) // 3.14.4: client understands coin entry at friend / private Ludo tables
@@ -224,11 +224,11 @@ wss.on('connection',ws=>{let pid=null;ws.isAlive=true;ws.on('pong',()=>ws.isAliv
    case 'lb':{const sc=['local','national','friends','global'].includes(m.scope)?m.scope:'global';let a=[...LB.values()];
     if(sc==='national')a=a.filter(x=>x.cc===String(m.cc||'').toUpperCase());if(sc==='local')a=a.filter(x=>x.city&&x.city===String(m.city||''));
     if(sc==='friends'){const f=new Set((Array.isArray(m.fids)?m.fids:[]).slice(0,300).map(x=>String(x).toUpperCase()));f.add(c.fid);((social.D.users[c.fid]||{}).friends||[]).forEach(x=>f.add(String(x).toUpperCase()));a=a.filter(x=>f.has(x.fid))}
-    send(ws,{t:'lb',scope:sc,rows:lbg.trophyRows(a,sc,social.D.users,100)});break}
+    send(ws,{t:'lb',scope:sc,rows:lbg.trophyRows(a,sc,social.D.users,100,social.numFor,social.dispName)});break}
    case 'lbg':{const game=lbg.GKEYS.includes(m.game)?m.game:'ludo';const sc=['local','national','friends','global'].includes(m.scope)?m.scope:'global';let a=[...LB.values()];
     if(sc==='national')a=a.filter(x=>x.cc===String(m.cc||'').toUpperCase());if(sc==='local')a=a.filter(x=>x.city&&x.city===String(m.city||''));
     if(sc==='friends'){const f=new Set((Array.isArray(m.fids)?m.fids:[]).slice(0,300).map(x=>String(x).toUpperCase()));f.add(String(c.fid||'').toUpperCase());((social.D.users[c.fid]||{}).friends||[]).forEach(x=>f.add(String(x).toUpperCase()));a=a.filter(x=>f.has(String(x.fid||'').toUpperCase()))}
-    send(ws,Object.assign({t:'lbg',game,scope:sc},lbg.top(lbg.real(a),game,pid,100)));break}
+    send(ws,Object.assign({t:'lbg',game,scope:sc},lbg.top(lbg.real(a).map(e=>Object.assign({},e,{num:social.numFor(e.fid),name:social.dispName(e.name,e.fid)})),game,pid,100)));break}
    case 'lbmy':send(ws,{t:'lbmy',ranks:lbg.ranksFor(lbg.real([...LB.values()]),pid)});break;
    case 'evwait':if(r&&r.ev&&!r.started&&seatOf(r,pid)>=0)evArm(r);break;
    case 'evpractice':if(r&&r.ev&&!r.started&&seatOf(r,pid)>=0){clearTimeout(r.qt);r.qt=null;r.practice=true;while(r.seats.length<r.size)addFill(r);startGame(r)}break;

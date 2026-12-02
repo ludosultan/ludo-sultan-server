@@ -1,6 +1,6 @@
 // Ludo Sultan social layer: profiles, friend requests, DMs (any player, 3.10.2), inbox, block/report, chat rooms with voice seats,
 // clubs, recent players, and WebRTC signaling relay. Persistence: JSON file (DATA_FILE). Identity = device pid (no auth yet).
-const fs=require('fs'),path=require('path');
+const fs=require('fs'),path=require('path'),crypto=require('crypto');
 const DATA_FILE=process.env.DATA_FILE||path.join(__dirname,'data','social.json');
 const BAD=['fuck','shit','bitch','bastard','asshole','dick','cunt','slut','whore','madarchod','behenchod','bhenchod','chutiya','chutia','gandu','harami','kutta','kutti','randi','bhosdi','lund','gaand','mc','bc','kanjar','haramzada','kameena','sharmoota','kalb','ibn el','khara'];
 const BADRE=new RegExp('(^|[^a-z])('+BAD.map(w=>w.replace(/ /g,'\\s*')).join('|')+')(?=[^a-z]|$)','gi');
@@ -11,6 +11,15 @@ const FOL_START=Date.UTC(2026,10,1,23,0,0),FOL_END=Date.UTC(2026,10,30,23,0,0);
 module.exports=function(ctx){const {clients,send,fids,fidOf}=ctx;
  const store=require('./store.js');let D=Object.assign({users:{},dms:{},reports:[],clubs:{}},store.get('social')||{});store.set('social',D);
  function persist(){store.set('social',D,+process.env.PERSIST_MS||300)}
+ // 3.16.5 public numeric player ID: 6 digits (100000-999999), one per player (fid), stable. Starts from a hash of the fid so it is the same even if
+ // the table were lost; on a clash it moves to the next free number. Stored in D.nums, backfilled for every known player at boot.
+ if(!D.nums||typeof D.nums!=='object')D.nums={};const usedNums=new Set(Object.values(D.nums));
+ function numFor(fid){fid=String(fid||'').toUpperCase();if(!/^[0-9A-F]{6}$/.test(fid))return 0;let n=D.nums[fid];if(n)return n;
+  let x=parseInt(crypto.createHash('sha256').update('ls-num:'+fid).digest('hex').slice(0,8),16)%900000;while(usedNums.has(100000+x))x=(x+1)%900000;n=100000+x;D.nums[fid]=n;usedNums.add(n);persist();return n}
+ // players still on the default name show as "Player 482193"; a chosen name is never touched
+ const isDefName=t=>{t=String(t||'').trim();return !t||/^player\s*\d*$/i.test(t)};
+ function dispName(name,fid){if(!isDefName(name))return String(name).trim();const n=numFor(fid);return n?'Player '+n:'Player'}
+ Object.keys(D.users).forEach(f=>numFor(f));
  function flush(){store.set('social',D)}
  // users keyed by fid (public 6-char id); pid kept privately for routing
  function U(fid){return D.users[fid]}
@@ -19,7 +28,7 @@ module.exports=function(ctx){const {clients,send,fids,fidOf}=ctx;
  function online(fid){const u=U(fid);const c=u&&clients.get(u.pid);return !!(c&&c.ws&&c.ws.readyState===1)}
  function toFid(fid,m){const u=U(fid);const c=u&&clients.get(u.pid);if(c&&c.ws)send(c.ws,m);return !!(c&&c.ws&&c.ws.readyState===1)}
  function setHw(u,h){u.hw={pts:Math.max(0,Math.min(1e7,h.pts|0)),games:Math.max(0,Math.min(1e5,h.games|0)),wins:Math.max(0,Math.min(1e5,h.wins|0))}}
-function pub(u,viewer){if(!u)return null;const cl=u.club&&D.clubs[u.club];return {fid:u.fid,name:u.name,avatar:u.avatar,avx:u.avx,level:u.level,wins:u.wins,games:u.games,caps:u.caps,best:u.best,cc:u.cc||'',kills:u.kills|0,deaths:u.deaths|0,sg:u.sg|0,sw:u.sw|0,mono:u.mono|0,frame:u.frame,skin:u.skin||null,online:online(u.fid),club:cl?{id:cl.id,name:cl.name,badge:cl.badge}:null,
+function pub(u,viewer){if(!u)return null;const cl=u.club&&D.clubs[u.club];return {fid:u.fid,num:numFor(u.fid),defName:isDefName(u.name),name:dispName(u.name,u.fid),avatar:u.avatar,avx:u.avx,level:u.level,wins:u.wins,games:u.games,caps:u.caps,best:u.best,cc:u.cc||'',kills:u.kills|0,deaths:u.deaths|0,sg:u.sg|0,sw:u.sw|0,mono:u.mono|0,frame:u.frame,skin:u.skin||null,online:online(u.fid),club:cl?{id:cl.id,name:cl.name,badge:cl.badge}:null,
   friend:viewer?viewer.friends.includes(u.fid):false,pending:viewer?viewer.reqOut.includes(u.fid):false,incoming:viewer?viewer.reqIn.includes(u.fid):false,blocked:viewer?viewer.blocked.includes(u.fid):false}}
  function blockedEither(a,b){return (a.blocked||[]).includes(b.fid)||(b.blocked||[]).includes(a.fid)}
  function social(u){return {t:'social',me:pub(u),friends:u.friends.map(f=>pub(U(f),u)).filter(Boolean),reqIn:u.reqIn.map(f=>pub(U(f),u)).filter(Boolean),reqOut:u.reqOut.slice(),blocked:u.blocked.map(f=>pub(U(f),u)).filter(Boolean),
@@ -44,7 +53,7 @@ function pub(u,viewer){if(!u)return null;const cl=u.club&&D.clubs[u.club];return
   for(const k of Object.keys(D.dms)){const [a,b]=k.split(':');if(a===fid||b===fid)delete D.dms[k]}
   for(const cl of Object.values(D.clubs||{})){if(Array.isArray(cl.members))cl.members=cl.members.filter(f=>f!==fid);if(cl.owner===fid)cl.owner=(cl.members||[])[0]||null;if(!cl.members||!cl.members.length)delete D.clubs[cl.id]}
   D.reports=(D.reports||[]).filter(r=>r.from!==fid);delete D.users[fid];persist();u.friends.forEach(f=>pushSocial(f));return true}
- return {clean,D,flush,CR,purge,cleanName:t=>clean(t,16),
+ return {clean,D,flush,CR,purge,numFor,dispName,isDefName,cleanName:t=>clean(t,16),
   setSkin(pid,c){const u=ensure(pid,c);u.skin={tok:c.tok||'classic',dice:c.dice||'classic'};persist()},
   onHello(pid,c,m){const u=ensure(pid,c);if(u.skin&&!c.tok){c.tok=u.skin.tok;c.dice=u.skin.dice}if(m.prof){const p=m.prof;u.level=Math.max(1,Math.min(999,p.level|0||1));u.wins=Math.max(0,p.wins|0);u.games=Math.max(0,p.games|0);u.frame=String(p.frame||'none').slice(0,16)}
    persist();send(c.ws,social(u));if(u.inbox.length){u.inbox.forEach(g=>{if(g&&g.t!=='giftIn')send(c.ws,g)});u.inbox=[];persist()}

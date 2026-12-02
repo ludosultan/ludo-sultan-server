@@ -6,7 +6,7 @@ function clean(gm){const out={};if(!gm||typeof gm!=='object')return out;for(cons
 const score=x=>x.w*3+x.g;                 // 3 points per win, 1 per game played
 // entries: [{pid,fid,name,av,cc,city,gm}] -> sorted rows of one game
 function board(entries,game){return entries.filter(e=>e&&e.gm&&e.gm[game]&&e.gm[game].g>0).map(e=>({e,x:e.gm[game]})).sort((a,b)=>score(b.x)-score(a.x)||b.x.w-a.x.w||a.x.g-b.x.g||String(a.e.fid).localeCompare(String(b.e.fid)))}
-const row=(r,i)=>({rank:i+1,fid:r.e.fid||'',name:r.e.name,av:r.e.av,cc:r.e.cc||'',g:r.x.g,w:r.x.w,pts:score(r.x)});
+const row=(r,i)=>({rank:i+1,fid:r.e.fid||'',num:r.e.num||0,name:r.e.name,av:r.e.av,cc:r.e.cc||'',g:r.x.g,w:r.x.w,pts:score(r.x)});
 function top(entries,game,pid,n){const b=board(entries,game);const i=b.findIndex(r=>r.e.pid===pid);return {rows:b.slice(0,n||100).map(row),rank:i<0?0:i+1,total:b.length,me:i<0?null:row(b[i],i)}}
 function ranksFor(entries,pid){const out={};for(const k of GKEYS){const b=board(entries,k);const i=b.findIndex(r=>r.e.pid===pid);if(i>=0)out[k]={rank:i+1,total:b.length,g:b[i].x.g,w:b[i].x.w}}return out}
 
@@ -20,7 +20,7 @@ function dedupe(list){const best=new Map();for(const e of list){const k=[e.name,
 function real(entries){return dedupe(entries.filter(realOk))}
 // trophy board rows (Local / National / Friends / Global). Zero-trophy installs are left out, except for the Friends tab.
 // users = social profiles by fid, used to show the player's current avatar and photo key instead of the one posted with the score
-function trophyRows(entries,scope,users,n){let a=real(entries);if(scope!=='friends')a=a.filter(e=>(e.tr|0)>0);
+function trophyRows(entries,scope,users,n,numFor,dispName){let a=real(entries);if(scope!=='friends')a=a.filter(e=>(e.tr|0)>0);
  a.sort((x,y)=>(y.tr|0)-(x.tr|0)||(y.wins|0)-(x.wins|0)||(x.t|0)-(y.t|0));
- return a.slice(0,n||100).map((e,i)=>{const u=users&&users[e.fid];const r={rank:i+1,fid:e.fid,name:(u&&u.name)||e.name,av:(u&&u.avatar)||e.av,cc:e.cc||'',city:e.city||'',tr:e.tr|0,wins:e.wins|0};if(u&&u.avx)r.avx=u.avx;if(u&&u.level)r.level=u.level;return r})}
+ return a.slice(0,n||100).map((e,i)=>{const u=users&&users[e.fid];const nm=(u&&u.name)||e.name;const r={rank:i+1,fid:e.fid,num:numFor?numFor(e.fid):0,name:dispName?dispName(nm,e.fid):nm,av:(u&&u.avatar)||e.av,cc:e.cc||'',city:e.city||'',tr:e.tr|0,wins:e.wins|0};if(u&&u.avx)r.avx=u.avx;if(u&&u.level)r.level=u.level;return r})}
 module.exports={GKEYS,clean,score,board,top,ranksFor,realOk,real,trophyRows,TEST_FIDS};
