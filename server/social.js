@@ -69,7 +69,7 @@ function pub(u,viewer){if(!u)return null;const cl=u.club&&D.clubs[u.club];return
    let n=0;for(const {s,i} of humans){const fid=fidOf(s.pid),u=U(fid);if(!u)continue;u.ev=u.ev||{};const e=u.ev.fol26=Object.assign({pts:0,games:0,wins:0},u.ev.fol26||{});
     const won=order[0]===i;e.games=Math.min(1e5,(e.games|0)+1);if(won)e.wins=Math.min(1e5,(e.wins|0)+1);e.pts=Math.min(1e7,(e.pts|0)+10+(won?100:0));e.srv=1;n++}
    if(n)persist();return n}catch(e){return 0}},
-  handle(m,pid,c,ws){const me=c.fid,u=ensure(pid,c);const tf=String(m.fid||m.to||'').toUpperCase().slice(0,6),tu=U(tf);
+  handle(m,pid,c,ws){const me=c.fid,u=ensure(pid,c);let tf=String(m.fid||m.to||'').toUpperCase().slice(0,6);if(/^\d{6}$/.test(tf)&&!U(tf)){const hit=Object.keys(D.nums).find(f=>D.nums[f]===+tf);if(hit)tf=hit}const tu=U(tf);
    switch(m.t){
     case 'prof':{const p=m.prof||{};u.level=Math.max(1,Math.min(999,p.level|0||1));u.wins=Math.max(0,p.wins|0);u.games=Math.max(0,p.games|0);u.frame=String(p.frame||'none').slice(0,16);
      // 3.10.0 profile popup + Halloween contest
