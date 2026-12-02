@@ -155,6 +155,8 @@ function resendOver(r,ws,pid){if(r.phase==='over'&&r.overRank){if(pid){r.overTo=
 function fidOf(pid){return crypto.createHash('sha256').update('ls-friend:'+pid).digest('hex').slice(0,6).toUpperCase()}
 const fids=new Map();// public friend code -> pid
 const social=require('./social.js')({clients,send,fids,fidOf,rooms,newRoom:(...a)=>newRoom(...a),joinRoom:(...a)=>joinRoom(...a)});
+// 3.16.5 badge rewards read the player's reported profile stats (same numbers the app's Badges screen uses)
+WAL.setStatsOf(pid=>{const u=Object.values(social.D.users).find(x=>x.pid===pid);return u?{games:(u.sg|0)||(u.games|0),wins:(u.sw|0)||(u.wins|0),kills:u.kills|0,deaths:u.deaths|0}:null});
 RET.bind({social,fidOf,clients});
 function seatOf(r,pid){return r.seats.findIndex(s=>s.pid===pid)}
 // Aimed emoji throws reuse the existing chat event with an optional `to` seat (old clients ignore unknown fields).

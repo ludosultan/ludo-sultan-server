@@ -18,7 +18,7 @@ function save(){store.set('wallet',all(),1000)}
 const get=pid=>{const d=store.get('wallet');return (d&&typeof d==='object'&&d[pid])||null};
 function log(w,op,c,g,why){w.log=w.log||[];w.log.push({t:Date.now(),op,c:c||0,g:g||0,why:String(why||'').slice(0,60)});if(w.log.length>40)w.log=w.log.slice(-40)}
 // 3.15.9: daily = last claimed 7-day login bonus {k: phone day key, n: day 1-7}, so a reinstall can restore the streak
-const pub=w=>w?Object.assign({c:w.c,g:w.g,items:w.items||{},rev:w.rev|0,n:w.n|0,seeded:w.seeded||0},w.daily&&w.daily.k?{daily:{k:w.daily.k,n:w.daily.n|0}}:{}):null;
+const pub=w=>w?Object.assign({c:w.c,g:w.g,items:w.items||{},rev:w.rev|0,n:w.n|0,seeded:w.seeded||0,badges:w.badges||[]},w.daily&&w.daily.k?{daily:{k:w.daily.k,n:w.daily.n|0}}:{}):null;
 function create(pid,seed){const C=CFG();const sc=Math.max(0,Math.floor(N(seed&&seed.c,0))),sg=Math.max(0,Math.floor(N(seed&&seed.g,0)));
  const w={c:Math.min(sc,C.seedCoins),g:Math.min(sg,C.seedGems),items:{},rev:1,n:0,seeded:Date.now(),seed:{c:sc,g:sg},day:{k:dayKey(),c:0,g:0},iap:[]};
  if(sc>C.seedCoins||sg>C.seedGems){w.flag=(w.flag|0)+1;console.log('[wallet] seed capped',pid.slice(0,8),'coins',sc,'->',w.c,'gems',sg,'->',w.g)}
@@ -55,6 +55,13 @@ function daily(pid,m){m=m||{};let w=get(pid);if(!w)return {ok:false,error:'nowal
  if(dbl&&(w.daily.k!==use||w.daily.dbl))return {ok:false,error:'nodouble',w:pub(w)};
  const c=row.c|0,g=row.g|0;credit(pid,c,g,dbl?'daily-double '+day:'daily '+day+' '+use);w=get(pid);w.daily={k:use,n:day,dbl:dbl?1:(w.daily.dbl|0)};save();
  return {ok:true,granted:{c,g},w:pub(w)}}
+// 3.16.5 badge reward: m={i: badge index 0-19}. Checked against the player's server-side profile stats (games, wins, kills, deaths), paid once per badge.
+function badge(pid,m,stats){m=m||{};let w=get(pid);if(!w)return {ok:false,error:'nowallet'};const BD=require('./badges.js');
+ const i=Math.floor(N(m.i,-1));if(!(i>=0&&i<BD.LIST.length))return {ok:false,error:'badge'};
+ w.badges=Array.isArray(w.badges)?w.badges:[];if(w.badges.includes(i))return {ok:true,dup:true,granted:{c:0,g:0},w:pub(w)};
+ const t=BD.top(stats||{});if(i>t)return {ok:false,error:'locked',top:t,w:pub(w)};
+ const r=BD.REWARD[i];w.badges.push(i);credit(pid,r.c,r.g,'badge '+(i+1));w=get(pid);save();return {ok:true,granted:{c:r.c,g:r.g},item:r.item||null,w:pub(w)}}
+let statsOf=null;const setStatsOf=f=>{statsOf=f};
 // live LiveOps mail claim (also used for event rewards): credit wallets that exist
 function onMailClaim(pid,g){if(!g||!get(pid))return;const items=g.item&&g.item.id?[{id:g.item.id,n:g.item.n||1}]:[];credit(pid,g.coins|0,g.gems|0,'mail '+g.id,items)}
 // HTTP: POST /api/wallet {pid,key,op:'sync'|'iap'|'get', ...}  (device key from /api/hello)
@@ -63,6 +70,6 @@ function handle(req,res,u){if(u!=='/api/wallet')return false;res.setHeader('Acce
  if(req.method==='OPTIONS'){res.writeHead(204);res.end();return true}if(req.method!=='POST')return J(405,{error:'method'}),true;
  let b='';req.on('data',d=>{b+=d;if(b.length>8000)req.destroy()});req.on('end',()=>{let m;try{m=JSON.parse(b||'{}')}catch(e){return J(400,{error:'bad'})}
   const LO=require('./liveops.js');if(LO.limited(req,'wallet',90,60e3))return J(429,{error:'slow down'});const a=LO.authDev(m);if(!a)return J(401,{error:'key'});if(LO.banned(a.pid))return J(403,{error:'banned'});
-  try{if(m.op==='iap')return J(200,iap(a.pid,m.sku,m.token));if(m.op==='daily')return J(200,daily(a.pid,m));if(m.op==='get')return J(200,{ok:true,w:pub(get(a.pid))});return J(200,sync(a.pid,m))}catch(e){console.error('wallet',e.message);J(500,{error:'server'})}});return true}
+  try{if(m.op==='iap')return J(200,iap(a.pid,m.sku,m.token));if(m.op==='daily')return J(200,daily(a.pid,m));if(m.op==='badge')return J(200,badge(a.pid,m,statsOf?statsOf(a.pid):null));if(m.op==='get')return J(200,{ok:true,w:pub(get(a.pid))});return J(200,sync(a.pid,m))}catch(e){console.error('wallet',e.message);J(500,{error:'server'})}});return true}
 function adminView(pid){const w=get(pid);return w?Object.assign(pub(w),{seed:w.seed,flag:w.flag|0,log:(w.log||[]).slice(-20).reverse(),day:w.day}):null}
-module.exports={handle,sync,credit,iap,daily,get,pub,onMailClaim,adminView,SKUS,DAILY,CFG,_all:all};
+module.exports={handle,sync,credit,iap,daily,badge,setStatsOf,get,pub,onMailClaim,adminView,SKUS,DAILY,CFG,_all:all};
