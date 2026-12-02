@@ -76,6 +76,7 @@ function pub(u,viewer){if(!u)return null;const cl=u.club&&D.clubs[u.club];return
      u.caps=Math.max(0,p.caps|0);u.best=Math.max(0,Math.min(9999,p.best|0));u.kills=Math.max(0,Math.min(1e7,p.kills|0));u.deaths=Math.max(0,Math.min(1e7,p.deaths|0));u.sg=Math.max(0,Math.min(1e7,p.sg|0));u.sw=Math.max(0,Math.min(1e7,p.sw|0));u.mono=Math.max(1,Math.min(100,p.mono|0||1));u.cc=/^[A-Z]{2}$/.test(p.cc||'')?p.cc:'';if(p.hw)setHw(u,p.hw);
      // 3.16.5 public profile: lifetime coins earned, balances (only used when the player has no server wallet) and collection counts, all clamped
      if(p.earn!=null)u.earn=Math.max(u.earn|0,Math.max(0,Math.min(1e13,Math.floor(+p.earn)||0)));if(p.coins!=null)u.coins=Math.max(0,Math.min(1e12,Math.floor(+p.coins)||0));if(p.gems!=null)u.gems=Math.max(0,Math.min(1e9,Math.floor(+p.gems)||0));
+     if(p.hw2!=null)u.hideWealth=p.hw2?1:0;// 3.16.5 'hide my wealth' toggle (default off): coins, diamonds and total earned are not sent to other players
      if(p.items&&typeof p.items==='object'){const it={};Object.keys(p.items).slice(0,8).forEach(k=>{if(/^[a-z]{2,10}$/.test(k))it[k]=Math.max(0,Math.min(9999,Math.floor(+p.items[k])||0))});u.items=it}
      persist();return true}
     case 'hwscore':setHw(u,m);persist();return true;

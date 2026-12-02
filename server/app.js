@@ -236,7 +236,7 @@ wss.on('connection',ws=>{let pid=null;ws.isAlive=true;ws.on('pong',()=>ws.isAliv
     if(!c.fid)break;let tf=String(m.fid||'').toUpperCase().slice(0,6);if(/^\d{6}$/.test(tf)&&!social.D.users[tf]){const hit=Object.keys(social.D.users).find(f=>social.numFor(f)===+tf);if(hit)tf=hit}
     const tu=social.D.users[tf],vu=social.D.users[c.fid];if(!tu||!vu){send(ws,{t:'pprofile',fid:tf,p:null});break}
     const blk=(tu.blocked||[]).includes(vu.fid);if(blk){send(ws,{t:'pprofile',fid:tf,p:null});break}
-    const PP=require('./pubprofile.js');const p=PP.build(tu,social.pub(tu,vu),lbg.real([...LB.values()]).map(e=>Object.assign({},e,{fid:String(e.fid||'').toUpperCase()})),WAL.get(tu.pid));
+    const PP=require('./pubprofile.js');const p=PP.build(tu,social.pub(tu,vu),lbg.real([...LB.values()]).map(e=>Object.assign({},e,{fid:String(e.fid||'').toUpperCase()})),WAL.get(tu.pid),vu.fid);
     if(p)p.self=tu.fid===vu.fid;send(ws,{t:'pprofile',fid:tf,p});break}
    case 'lbmy':send(ws,{t:'lbmy',ranks:lbg.ranksFor(lbg.real([...LB.values()]),pid)});break;
    case 'evwait':if(r&&r.ev&&!r.started&&seatOf(r,pid)>=0)evArm(r);break;

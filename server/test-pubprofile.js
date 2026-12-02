@@ -9,6 +9,8 @@ const PP=require('./pubprofile.js');
  a.strictEqual(p.stats.rank,1);a.strictEqual(p.stats.rankTotal,2);a.strictEqual(p.stats.trophies,70);a.strictEqual(p.stats.coins,5000);a.strictEqual(p.stats.gems,12);
  a.strictEqual(p.stats.earned,123456);a.strictEqual(p.stats.wins,20,'wins clamped to games');a.strictEqual(p.stats.winRate,100);a.strictEqual(p.stats.games_by.ludo.g,9);
  const s=JSON.stringify(p);['SECRETPID','LEAK','x@y.z','pid','email'].forEach(k=>a.ok(!s.includes(k),'leaks '+k));
+ const hu=Object.assign({},u,{hideWealth:1});const hp=PP.build(hu,pubObj,E,{c:5000,g:12,earned:900},'AAA111');a.strictEqual(hp.stats.hidden,true);['coins','gems','earned'].forEach(k=>a.ok(!(k in hp.stats),k+' must not be sent when hidden'));a.ok(!JSON.stringify(hp).includes('5000'));
+ const own=PP.build(hu,pubObj,E,{c:5000,g:12,earned:900},'BBB111');a.strictEqual(own.stats.coins,5000);
  const q=PP.build(u,pubObj,E,null);a.strictEqual(q.stats.coins,99);a.strictEqual(q.stats.gems,7);
  a.strictEqual(PP.build(null,pubObj,E,null),null)}
 // wallet earned counter
@@ -30,6 +32,10 @@ const T=t=>m=>m.t===t,sleep=ms=>new Promise(r=>setTimeout(r,ms));
  a.strictEqual(r.p.stats.trophies,40);a.strictEqual(r.p.stats.rank,1);a.strictEqual(r.p.stats.games,30);a.strictEqual(r.p.stats.winRate,40);a.strictEqual(r.p.stats.earned,250000);a.strictEqual(r.p.stats.coins,777);a.strictEqual(r.p.stats.gems,5);
  a.deepStrictEqual(r.p.stats.items,{dice:3,token:2});a.strictEqual(r.p.stats.games_by.ludo.w,12);a.strictEqual(r.p.friend,false);a.strictEqual(r.p.self,false);
  const s=JSON.stringify(r);['pid','email','key','"pidB'].forEach(k=>a.ok(!s.toLowerCase().includes(k.toLowerCase()),'leaks '+k));
+ // hide my wealth over the wire
+ B.send({t:'prof',prof:{level:9,wins:12,games:30,hw2:1}});await sleep(200);A.send({t:'pprofile',fid:B.fid});r=await A.wait(T('pprofile'));a.strictEqual(r.p.stats.hidden,true);a.ok(!('coins' in r.p.stats)&&!('gems' in r.p.stats)&&!('earned' in r.p.stats));a.ok(!JSON.stringify(r).includes('250000')&&!JSON.stringify(r).includes('777'));
+ B.send({t:'pprofile',fid:B.fid});r=await B.wait(T('pprofile'));a.strictEqual(r.p.stats.coins,777,'owner sees own wealth');
+ B.send({t:'prof',prof:{level:9,wins:12,games:30,hw2:0}});await sleep(200);
  // numeric player id works too
  A.send({t:'pprofile',fid:String(r.p.num)});r=await A.wait(T('pprofile'));a.strictEqual(r.p.name,'Bobby');
  // unknown id -> p:null
