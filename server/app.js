@@ -121,7 +121,7 @@ function schedule(r,extraDelay=0){if(r.mg)return mg.schedule(r,extraDelay);if(!r
 function autoAct(r){if(r.phase==='roll')doRoll(r);else if(r.phase==='move'){const ch=LG(r).ai(r.g,r.g.turn);if(ch)doMove(r,ch);else endTurn(r)}}
 function beginTurn(r,delay=0,keep=false){if(leftSkips(r)&&r.seats.some(x=>x.left)){if(leftEnd(r)){finishGame(r,0);return}if(isLeft(r,r.g.turn)){r.g.bonus=0;r.g.queue=[];r.rerollOpen=false;endTurn(r);return}}if(!keep){r.g.queue=[];r.rerollOpen=false}r.phase='roll';r.dice=0;r.moves=[];r.deadline=Date.now()+TMS(r)+delay;bc(r,stateMsg(r));schedule(r,delay)}
 function endTurn(r){r.rerollOpen=false;if(r.rerolls)r.rerolls=r.rerolls.map(()=>0);LG(r).endDice(r.g);if(LG(r).over(r.g)){finishGame(r,0);return}beginTurn(r)}
-const REROLL_WIN=+process.env.REROLL_WIN||2600;
+const REROLL_WIN=+process.env.REROLL_WIN||3000;
 // 3.17 House Rules: per-room turn timer, diamond re-roll can be switched off by the room creator
 // 3.17 match chat: no links or web addresses
 function noLinks(t){return String(t||'').replace(/\b(?:https?:\/\/|www\.)\S+/gi,'***').replace(/\b[a-z0-9-]{2,}\.(?:com|net|org|io|me|gg|ly|co|xyz|app|link|site|online|pk|in|info|biz|tk|ru|top|shop|store|live|tv)\b\S*/gi,'***')}
