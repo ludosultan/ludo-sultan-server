@@ -25,7 +25,8 @@ function create(pid,seed){const C=CFG();const sc=Math.max(0,Math.floor(N(seed&&s
  log(w,'seed',w.c,w.g,'phone '+sc+'/'+sg);all()[pid]=w;save();return w}
 // server-side grants (events, mail claims, store packs). create=false: only players who already have a wallet (3.15+).
 function credit(pid,c,g,why,items,create0){let w=get(pid);if(!w){if(!create0)return null;w=create(pid,{c:0,g:0})}const C=CFG();
- c=Math.trunc(N(c,0));g=Math.trunc(N(g,0));w.c=Math.max(0,Math.min(C.maxCoins,w.c+c));w.g=Math.max(0,Math.min(C.maxGems,w.g+g));
+ c=Math.trunc(N(c,0));g=Math.trunc(N(g,0));if(c>0)w.earned=Math.min(1e13,(w.earned|0)+c);// 3.16.5 lifetime coins earned (grants), shown on the public profile
+ w.c=Math.max(0,Math.min(C.maxCoins,w.c+c));w.g=Math.max(0,Math.min(C.maxGems,w.g+g));
  (items||[]).forEach(it=>{if(it&&it.id){w.items=w.items||{};w.items[it.id]=(w.items[it.id]|0)+Math.max(1,it.n|0||1)}});w.rev=(w.rev|0)+1;log(w,'grant',c,g,why);save();return w}
 // phone sync: m={seed:{c,g}, dc, dg, n}. n = increasing sync number from the phone; a repeated n is ignored (retry after a lost reply)
 function sync(pid,m){m=m||{};let w=get(pid),seeded=false;if(!w){w=create(pid,m.seed);seeded=true;return {ok:true,seeded,applied:{c:0,g:0},capped:{c:0,g:0},w:pub(w)}}
@@ -34,7 +35,7 @@ function sync(pid,m){m=m||{};let w=get(pid),seeded=false;if(!w){w=create(pid,m.s
  let dc=Math.trunc(N(m.dc,0)),dg=Math.trunc(N(m.dg,0));const cap={c:0,g:0};
  if(dc>0){const room=Math.max(0,C.dayCoins-w.day.c);if(dc>room){cap.c=dc-room;dc=room}w.day.c+=dc}
  if(dg>0){const room=Math.max(0,C.dayGems-w.day.g);if(dg>room){cap.g=dg-room;dg=room}w.day.g+=dg}
- const c0=w.c,g0=w.g;w.c=Math.max(0,Math.min(C.maxCoins,w.c+dc));w.g=Math.max(0,Math.min(C.maxGems,w.g+dg));
+ const c0=w.c,g0=w.g;w.c=Math.max(0,Math.min(C.maxCoins,w.c+dc));w.g=Math.max(0,Math.min(C.maxGems,w.g+dg));if(dc>0)w.earned=Math.min(1e13,(w.earned|0)+dc);
  if(c0+dc<0||g0+dg<0){w.flag=(w.flag|0)+1}// phone spent more than the server balance
  if(cap.c||cap.g){w.flag=(w.flag|0)+1;log(w,'capped',cap.c,cap.g,'daily earn cap')}
  if(dc||dg){log(w,'phone',dc,dg,'sync');w.rev=(w.rev|0)+1}if(n)w.n=n;save();

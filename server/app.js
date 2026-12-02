@@ -232,6 +232,12 @@ wss.on('connection',ws=>{let pid=null;ws.isAlive=true;ws.on('pong',()=>ws.isAliv
     if(sc==='national')a=a.filter(x=>x.cc===String(m.cc||'').toUpperCase());if(sc==='local')a=a.filter(x=>x.city&&x.city===String(m.city||''));
     if(sc==='friends'){const f=new Set((Array.isArray(m.fids)?m.fids:[]).slice(0,300).map(x=>String(x).toUpperCase()));f.add(String(c.fid||'').toUpperCase());((social.D.users[c.fid]||{}).friends||[]).forEach(x=>f.add(String(x).toUpperCase()));a=a.filter(x=>f.has(String(x.fid||'').toUpperCase()))}
     send(ws,Object.assign({t:'lbg',game,scope:sc},lbg.top(lbg.real(a).map(e=>Object.assign({},e,{num:social.numFor(e.fid),name:social.dispName(e.name,e.fid)})),game,pid,100)));break}
+   case 'pprofile':{// 3.16.5 public profile card for the Leaderboard (whitelisted stats only, see pubprofile.js); needs a logged-in player
+    if(!c.fid)break;let tf=String(m.fid||'').toUpperCase().slice(0,6);if(/^\d{6}$/.test(tf)&&!social.D.users[tf]){const hit=Object.keys(social.D.users).find(f=>social.numFor(f)===+tf);if(hit)tf=hit}
+    const tu=social.D.users[tf],vu=social.D.users[c.fid];if(!tu||!vu){send(ws,{t:'pprofile',fid:tf,p:null});break}
+    const blk=(tu.blocked||[]).includes(vu.fid);if(blk){send(ws,{t:'pprofile',fid:tf,p:null});break}
+    const PP=require('./pubprofile.js');const p=PP.build(tu,social.pub(tu,vu),lbg.real([...LB.values()]).map(e=>Object.assign({},e,{fid:String(e.fid||'').toUpperCase()})),WAL.get(tu.pid));
+    if(p)p.self=tu.fid===vu.fid;send(ws,{t:'pprofile',fid:tf,p});break}
    case 'lbmy':send(ws,{t:'lbmy',ranks:lbg.ranksFor(lbg.real([...LB.values()]),pid)});break;
    case 'evwait':if(r&&r.ev&&!r.started&&seatOf(r,pid)>=0)evArm(r);break;
    case 'evpractice':if(r&&r.ev&&!r.started&&seatOf(r,pid)>=0){clearTimeout(r.qt);r.qt=null;r.practice=true;while(r.seats.length<r.size)addFill(r);startGame(r)}break;

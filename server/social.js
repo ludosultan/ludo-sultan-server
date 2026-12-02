@@ -53,7 +53,7 @@ function pub(u,viewer){if(!u)return null;const cl=u.club&&D.clubs[u.club];return
   for(const k of Object.keys(D.dms)){const [a,b]=k.split(':');if(a===fid||b===fid)delete D.dms[k]}
   for(const cl of Object.values(D.clubs||{})){if(Array.isArray(cl.members))cl.members=cl.members.filter(f=>f!==fid);if(cl.owner===fid)cl.owner=(cl.members||[])[0]||null;if(!cl.members||!cl.members.length)delete D.clubs[cl.id]}
   D.reports=(D.reports||[]).filter(r=>r.from!==fid);delete D.users[fid];persist();u.friends.forEach(f=>pushSocial(f));return true}
- return {clean,D,flush,CR,purge,numFor,dispName,isDefName,cleanName:t=>clean(t,16),
+ return {clean,D,flush,CR,purge,numFor,dispName,isDefName,pub,cleanName:t=>clean(t,16),
   setSkin(pid,c){const u=ensure(pid,c);u.skin={tok:c.tok||'classic',dice:c.dice||'classic'};persist()},
   onHello(pid,c,m){const u=ensure(pid,c);if(u.skin&&!c.tok){c.tok=u.skin.tok;c.dice=u.skin.dice}if(m.prof){const p=m.prof;u.level=Math.max(1,Math.min(999,p.level|0||1));u.wins=Math.max(0,p.wins|0);u.games=Math.max(0,p.games|0);u.frame=String(p.frame||'none').slice(0,16)}
    persist();send(c.ws,social(u));if(u.inbox.length){u.inbox.forEach(g=>{if(g&&g.t!=='giftIn')send(c.ws,g)});u.inbox=[];persist()}
@@ -73,7 +73,11 @@ function pub(u,viewer){if(!u)return null;const cl=u.club&&D.clubs[u.club];return
    switch(m.t){
     case 'prof':{const p=m.prof||{};u.level=Math.max(1,Math.min(999,p.level|0||1));u.wins=Math.max(0,p.wins|0);u.games=Math.max(0,p.games|0);u.frame=String(p.frame||'none').slice(0,16);
      // 3.10.0 profile popup + Halloween contest
-     u.caps=Math.max(0,p.caps|0);u.best=Math.max(0,Math.min(9999,p.best|0));u.kills=Math.max(0,Math.min(1e7,p.kills|0));u.deaths=Math.max(0,Math.min(1e7,p.deaths|0));u.sg=Math.max(0,Math.min(1e7,p.sg|0));u.sw=Math.max(0,Math.min(1e7,p.sw|0));u.mono=Math.max(1,Math.min(100,p.mono|0||1));u.cc=/^[A-Z]{2}$/.test(p.cc||'')?p.cc:'';if(p.hw)setHw(u,p.hw);persist();return true}
+     u.caps=Math.max(0,p.caps|0);u.best=Math.max(0,Math.min(9999,p.best|0));u.kills=Math.max(0,Math.min(1e7,p.kills|0));u.deaths=Math.max(0,Math.min(1e7,p.deaths|0));u.sg=Math.max(0,Math.min(1e7,p.sg|0));u.sw=Math.max(0,Math.min(1e7,p.sw|0));u.mono=Math.max(1,Math.min(100,p.mono|0||1));u.cc=/^[A-Z]{2}$/.test(p.cc||'')?p.cc:'';if(p.hw)setHw(u,p.hw);
+     // 3.16.5 public profile: lifetime coins earned, balances (only used when the player has no server wallet) and collection counts, all clamped
+     if(p.earn!=null)u.earn=Math.max(u.earn|0,Math.max(0,Math.min(1e13,Math.floor(+p.earn)||0)));if(p.coins!=null)u.coins=Math.max(0,Math.min(1e12,Math.floor(+p.coins)||0));if(p.gems!=null)u.gems=Math.max(0,Math.min(1e9,Math.floor(+p.gems)||0));
+     if(p.items&&typeof p.items==='object'){const it={};Object.keys(p.items).slice(0,8).forEach(k=>{if(/^[a-z]{2,10}$/.test(k))it[k]=Math.max(0,Math.min(9999,Math.floor(+p.items[k])||0))});u.items=it}
+     persist();return true}
     case 'hwscore':setHw(u,m);persist();return true;
     // 3.11.0 generic seasonal events (Festival of Lights = 'fol26')
     case 'evscore':{const ev=String(m.ev||'');if(!/^[a-z0-9]{2,12}$/.test(ev))return true;if(ev==='fol26')return true;// 3.15.9: Winter Sultan Cup is scored by the server from online matches only (onMatchOver)
