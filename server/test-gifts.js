@@ -2,8 +2,9 @@
 const {spawn}=require('child_process'),WebSocket=require('ws'),a=require('assert'),path=require('path'),fs=require('fs'),os=require('os');
 // ---- unit: wallet spend / buy / badge items ----
 {process.env.DATA_FILE=os.tmpdir()+'/ls-gf-'+process.pid+'.json';const W=require('./wallet.js'),CO=require('./cosmetics.js');
- a.strictEqual(Object.keys(CO.GIFTS).length,100);a.strictEqual(CO.GIFTS.rose,10);a.strictEqual(CO.GIFTS.sultanpalace,5000);
- a.ok(Object.values(CO.GIFTS).every(p=>p>=10&&p<=12000));
+ a.strictEqual(Object.keys(CO.GIFTS).length,106);a.strictEqual(CO.GIFTS.rose,1);a.strictEqual(CO.GIFTS.fireworks,20);a.strictEqual(CO.GIFTS.sultanpalace,1250);a.strictEqual(CO.GIFTS.legend,3000);
+ ['lionthrone','skyfalcon','galaxyportal','desertstallion','oasisnight','grandpalace'].forEach(k=>a.ok(CO.GIFTS[k]>=3500&&CO.GIFTS[k]<=5000,k));a.strictEqual(CO.GIFTS.grandpalace,5000);
+ a.ok(Object.values(CO.GIFTS).every(p=>Number.isInteger(p)&&p>=1&&p<=5000));
  W.credit('pg',1000,600,'seed',[],true);
  let r=W.spend('pg',0,50,'gift x');a.ok(r.ok);a.strictEqual(W.get('pg').g,550);
  r=W.spend('pg',0,5000,'gift big');a.ok(!r.ok&&r.error==='funds');a.strictEqual(W.get('pg').g,550,'no partial spend');
@@ -42,10 +43,10 @@ const S=(c,o)=>c.ws.send(JSON.stringify(o));
  S(A,{t:'lgift',gid:'sultanpalace',key:A.key});await until(()=>A.no.length===3,'funds');a.strictEqual(A.no[2].error,'funds');a.strictEqual(B.gifts.length,0,'nothing relayed when not paid');
  // paid gift: charged once, relayed to both with sender name, combo counts up
  await wait(80);S(A,{t:'lgift',gid:'fireworks',key:A.key,to:B.room.you});await until(()=>A.ok.length===1&&B.gifts.length===1&&A.gifts.length===1,'relay');
- a.strictEqual(A.ok[0].w.g,200);a.strictEqual(B.gifts[0].gid,'fireworks');a.strictEqual(B.gifts[0].name,'Amira');a.strictEqual(B.gifts[0].from,A.room.you);a.strictEqual(B.gifts[0].to,B.room.you);a.strictEqual(B.gifts[0].combo,1);
+ a.strictEqual(A.ok[0].w.g,280);a.strictEqual(B.gifts[0].gid,'fireworks');a.strictEqual(B.gifts[0].name,'Amira');a.strictEqual(B.gifts[0].from,A.room.you);a.strictEqual(B.gifts[0].to,B.room.you);a.strictEqual(B.gifts[0].combo,1);
  await wait(80);S(A,{t:'lgift',gid:'fireworks',key:A.key});await until(()=>B.gifts.length===2,'combo');a.strictEqual(B.gifts[1].combo,2);
  S(A,{t:'lgift',gid:'rose',key:A.key});await until(()=>A.no.length===4,'cool');a.strictEqual(A.no[3].error,'slow');
- w=await post('/api/wallet',{pid:A.pid,key:A.key,op:'get'});a.strictEqual(w.w.g,100,'300 - 100 - 100');
+ w=await post('/api/wallet',{pid:A.pid,key:A.key,op:'get'});a.strictEqual(w.w.g,260,'300 - 20 - 20');
  // emotes: legacy passes, new emote blocked until bought on the server
  S(A,{t:'chat',text:'\u00a7e:laugh'});await until(()=>B.chats.some(m=>m.text==='\u00a7e:laugh'),'legacy emote');
  S(A,{t:'chat',text:'\u00a7e:shocked'});await until(()=>A.toasts.some(m=>/Unlock/.test(m.msg)),'blocked');a.ok(!B.chats.some(m=>m.text==='\u00a7e:shocked'));
